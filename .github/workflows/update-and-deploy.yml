@@ -1,0 +1,88 @@
+name: Update data and deploy dashboard
+
+# Runs automatically twice every weekday evening (IST) after NSE publishes
+# its end-of-day files, and can also be started by hand from the Actions tab.
+on:
+  schedule:
+    # GitHub cron uses UTC. IST = UTC + 5:30.
+    # 13:45 UTC = 19:15 IST  (first attempt, after the ~6 pm Bhavcopy)
+    # 15:45 UTC = 21:15 IST  (second attempt / retry for late publications)
+    - cron: "45 13 * * 1-5"
+    - cron: "45 15 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    # The workflow commits the two data files back to main; ignoring them here
+    # prevents that commit from triggering an endless loop of runs.
+    paths-ignore:
+      - "data/market.db"
+      - "web/public/data/data.json"
+      - "**/*.md"
+      - ".gitignore"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest NSE end-of-day data
+        run: python etl/update.py
+
+      - name: Commit refreshed database and dashboard data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market.db web/public/data/data.json
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+          else
+            git commit -m "chore: update NSE market breadth data"
+            git pull --rebase origin main
+            git push
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build dashboard
+        working-directory: web
+        run: npm run build
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload dashboard artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

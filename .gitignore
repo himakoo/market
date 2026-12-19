@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.tmp
+
+# Node
+web/node_modules/
+web/dist/
+web/.vite/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# SQLite side files (the main data/market.db is versioned on purpose)
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
