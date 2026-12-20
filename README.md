@@ -19,7 +19,7 @@ Pages for hosting). New to GitHub? Follow the click-by-click
 | Timeframes | 1M · 3M · 6M (default) · 1Y (≈22 / 66 / 126 / 252 trading sessions) |
 | Left chart | Share of stocks above their 50-DMA and 200-DMA, shaded 80% / 20% zones, touch tooltip with date, both values and NIFTY 50 close |
 | Right chart | Toggle between **Net 52W Highs − Lows** (diverging bars) and the **Cumulative Advance–Decline Line** (running total of advances − declines) |
-| Sector matrix | 11 NSE sectoral indices: NIFTY Bank, IT, Auto, Pharma, FMCG, Metal, Energy, Realty, Infra, PSU Bank, Media — sector count, 1D index change, advance/decline split bar + counts, % above 50-DMA, % above 200-DMA, 52W highs/lows, and tap/click to expand **every stock in the sector ranked by 3-month price return** |
+| Sector matrix | 11 NSE sectoral indices: NIFTY Bank, IT, Auto, Pharma, FMCG, Metal, Energy, Realty, Infra, PSU Bank, Media — **ranked by 3M Return by default**, with sector count, 1D index change, 3-month index return, advance/decline split bar + counts, % above 50-DMA, % above 200-DMA, 52W highs/lows; tap/click any sector to expand **every stock in it ranked by 3-month price return** |
 | How to Read Market Breadth | Accordion covering every metric, regime pill rules, chart reading, methodology and limitations |
 | Footer | Data sources, freshness timestamp and disclaimer |
 
@@ -96,6 +96,11 @@ first run, ~30–60 seconds on normal days).
   for moving averages. Sector panels list every current constituent ranked from
   highest to lowest 3-month return; stocks with under three months of history
   show `—`.
+- **Sector 3M return & default ranking:** each sector's 3-month return is the
+  official sector index close-to-close change over the same window; if the
+  index close is missing at either end, an equal-weight average of member-stock
+  3-month returns is displayed with a `≈` marker. The sector matrix is sorted by
+  this column (highest first) by default and can be re-sorted by any column.
 - **History kept for charts:** latest 300 sessions per universe inside
   `data.json`; the full ~3-year set stays in `data/market.db`.
 

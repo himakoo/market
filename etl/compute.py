@@ -21,6 +21,9 @@ Advances / Declines / Unchanged : close vs. previous close reported by NSE.
 3-month return                  : latest close vs. the close on the last session
                                   on or before the same calendar date three
                                   months earlier, adjusted for corporate actions.
+                                  Sector-level 3-month return uses the official
+                                  sector index close (or the equal-weight member
+                                  average when an index close is unavailable).
 Corporate actions               : NSE reports an adjusted previous close on
                                   ex-dates (splits, bonuses). When that
                                   differs from the prior stored close, older
@@ -434,6 +437,26 @@ def build_payload(conn) -> dict:
             ),
         )
 
+        # Sector 3-month return: official sector index close vs. its close on
+        # the base session. If the index close is missing at either end (for
+        # example a newly launched index), fall back to the equal-weight mean
+        # 3-month return of the sector's member stocks, flagged in the payload.
+        base_idx = (
+            index_by_date.get(return3m_base_date, {}).get(sector["index_name"])
+            if return3m_base_date
+            else None
+        )
+        base_idx_close = base_idx[0] if base_idx else None
+        if idx_day == as_of and idx_close and base_idx_close:
+            change_3m = round((idx_close / base_idx_close - 1.0) * 100.0, 2)
+            change_3m_source = "index"
+        else:
+            member_returns = [d["return3m"] for d in member_details if d["return3m"] is not None]
+            change_3m = (
+                round(sum(member_returns) / len(member_returns), 2) if member_returns else None
+            )
+            change_3m_source = "constituents"
+
         sectors_out.append(
             {
                 "key": key,
@@ -444,6 +467,8 @@ def build_payload(conn) -> dict:
                 "configuredCount": len(members),
                 "change1d": _round_or_none(change_1d, 2),
                 "changeSource": change_source,
+                "change3m": change_3m,
+                "change3mSource": change_3m_source,
                 "advances": advances,
                 "declines": declines,
                 "unchanged": unchanged,

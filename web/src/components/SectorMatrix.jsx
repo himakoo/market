@@ -31,6 +31,15 @@ const COLUMNS = [
     sortValue: (s) => s.change1d,
   },
   {
+    key: 'change3m',
+    label: '3M Return',
+    mobileLabel: '3-month return',
+    sortLabel: '3M Return',
+    align: 'right',
+    srLabel: '3-month return',
+    sortValue: (s) => s.change3m,
+  },
+  {
     key: 'advances',
     label: 'Advance / Decline',
     mobileLabel: 'Net advances (adv − dec)',
@@ -68,8 +77,12 @@ const COLUMNS = [
   },
 ]
 
+const DEFAULT_SORT_KEY = 'change3m'
+
 function sortSectors(sectors, sortKey, sortDir) {
-  const column = COLUMNS.find((c) => c.key === sortKey) ?? COLUMNS[3]
+  const column =
+    COLUMNS.find((c) => c.key === sortKey) ??
+    COLUMNS.find((c) => c.key === DEFAULT_SORT_KEY)
   const list = [...sectors]
   list.sort((a, b) => {
     const va = column.sortValue(a)
@@ -106,6 +119,28 @@ function ChangePill({ sector }) {
         approx
           ? 'Official sector index close was unavailable — showing the equal-weight average price change of the sector’s stocks.'
           : 'Official NSE sector index change for the session.'
+      }
+    >
+      {approx ? '≈ ' : ''}
+      {fmtSigned(value, 2, '%')}
+    </span>
+  )
+}
+
+function ThreeMonthPill({ sector }) {
+  const value = sector.change3m
+  if (value === null || value === undefined) {
+    return <span className="text-xs text-muted">—</span>
+  }
+  const approx = sector.change3mSource === 'constituents'
+  const pillTone = tone(changeTone(value))
+  return (
+    <span
+      className={`inline-flex min-w-[76px] items-center justify-center rounded-md px-2 py-1 text-xs font-semibold leading-none ${pillTone.bg} ${pillTone.text}`}
+      title={
+        approx
+          ? 'Official sector index close was unavailable for the 3-month window — showing the equal-weight average 3-month return of the sector’s stocks.'
+          : 'Official NSE sector index close-to-close change over the last three months.'
       }
     >
       {approx ? '≈ ' : ''}
@@ -272,7 +307,7 @@ function StockList({ sector, meta, multiColumn = false }) {
 /* --------------------------------- Section -------------------------------- */
 
 export default function SectorMatrix({ sectors, meta }) {
-  const [sortKey, setSortKey] = useState('pct50')
+  const [sortKey, setSortKey] = useState(DEFAULT_SORT_KEY)
   const [sortDir, setSortDir] = useState('desc')
   const [expanded, setExpanded] = useState(null)
 
@@ -281,7 +316,8 @@ export default function SectorMatrix({ sectors, meta }) {
     [sectors, sortKey, sortDir],
   )
 
-  const activeColumn = COLUMNS.find((c) => c.key === sortKey) ?? COLUMNS[3]
+  const activeColumn =
+    COLUMNS.find((c) => c.key === sortKey) ?? COLUMNS.find((c) => c.key === DEFAULT_SORT_KEY)
 
   const handleSort = (column) => {
     if (column.key === sortKey) {
@@ -318,9 +354,9 @@ export default function SectorMatrix({ sectors, meta }) {
               NSE Sector Strength Matrix
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-              Relative participation across the 11 core NSE sectoral indices. Select a sector to
-              see all of its stocks ranked by 3-month return; use the column headings or the Sort
-              control to reorder.
+              Relative participation across the 11 core NSE sectoral indices. Ranked by 3-month
+              return by default; select a sector to see all of its stocks, or use the column
+              headings / Sort control to reorder.
             </p>
           </div>
           <div className="hidden items-center gap-2 text-[11px] font-medium text-muted lg:flex">
@@ -417,6 +453,11 @@ export default function SectorMatrix({ sectors, meta }) {
 
                   <div className="px-4 pb-4">
                     <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-muted">3M return</span>
+                      <ThreeMonthPill sector={sector} />
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-muted">Adv / Dec</span>
                       <AdvanceDeclineCell sector={sector} />
                     </div>
@@ -459,8 +500,9 @@ export default function SectorMatrix({ sectors, meta }) {
         <div className="hidden border-t border-line lg:block">
           <table className="w-full min-w-[900px] border-collapse text-sm">
             <caption className="sr-only">
-              NSE sector strength matrix: one-day index change, advance/decline split, share of
-              stocks above 50-DMA and 200-DMA, and 52-week highs and lows for 11 sectoral indices.
+              NSE sector strength matrix, ranked by three-month return by default: one-day index
+              change, three-month return, advance/decline split, share of stocks above 50-DMA and
+              200-DMA, and 52-week highs and lows for 11 sectoral indices.
             </caption>
             <thead>
               <tr className="bg-chip/40">
@@ -471,7 +513,8 @@ export default function SectorMatrix({ sectors, meta }) {
                       ? 'ascending'
                       : 'descending'
                     : 'none'
-                  const cellPad = column.key === 'name' ? 'pl-6 pr-3' : 'px-3'
+                  const cellPad =
+                    column.key === 'name' ? 'pl-4 pr-2 xl:pl-6 xl:pr-3' : 'px-2 xl:px-3'
                   return (
                     <th
                       key={column.key}
@@ -507,7 +550,7 @@ export default function SectorMatrix({ sectors, meta }) {
                     </th>
                   )
                 })}
-                <th scope="col" className="w-11 py-3 pl-1 pr-6">
+                <th scope="col" className="w-10 py-3 pl-1 pr-4 xl:w-11 xl:pr-6">
                   <span className="sr-only">Sector details</span>
                 </th>
               </tr>
@@ -523,28 +566,31 @@ export default function SectorMatrix({ sectors, meta }) {
                         isOpen ? 'bg-chip/50' : 'hover:bg-chip/35'
                       }`}
                     >
-                      <th scope="row" className="py-3.5 pl-6 pr-3 text-left font-normal">
+                      <th scope="row" className="py-3.5 pl-4 pr-2 text-left font-normal xl:pl-6 xl:pr-3">
                         <span className="text-[13.5px] font-semibold text-fg">{sector.name}</span>
                         <span className="ml-1.5 text-xs font-medium text-muted">
                           ({fmtInt(sector.count)})
                         </span>
                       </th>
-                      <td className="px-3 py-3.5 text-right">
+                      <td className="px-2 py-3.5 text-right xl:px-3">
                         <ChangePill sector={sector} />
                       </td>
-                      <td className="px-3 py-3.5">
+                      <td className="px-2 py-3.5 text-right xl:px-3">
+                        <ThreeMonthPill sector={sector} />
+                      </td>
+                      <td className="px-2 py-3.5 xl:px-3">
                         <AdvanceDeclineCell sector={sector} />
                       </td>
-                      <td className="px-3 py-3.5">
+                      <td className="px-2 py-3.5 xl:px-3">
                         <PctCell value={sector.pct50} />
                       </td>
-                      <td className="px-3 py-3.5">
+                      <td className="px-2 py-3.5 xl:px-3">
                         <PctCell value={sector.pct200} />
                       </td>
-                      <td className="px-3 py-3.5 text-right">
+                      <td className="px-2 py-3.5 text-right xl:px-3">
                         <HighLowCell sector={sector} />
                       </td>
-                      <td className="py-3.5 pl-1 pr-6 text-right">
+                      <td className="py-3.5 pl-1 pr-4 text-right xl:pr-6">
                         <button
                           type="button"
                           aria-expanded={isOpen}
@@ -567,7 +613,7 @@ export default function SectorMatrix({ sectors, meta }) {
 
                     {isOpen && (
                       <tr id={`sector-detail-${sector.key}`} className="border-t border-line/80 bg-chip/25">
-                        <td colSpan={7} className="px-6 pb-5 pt-4">
+                        <td colSpan={8} className="px-4 pb-5 pt-4 xl:px-6">
                           <StockList sector={sector} meta={meta} multiColumn />
                           <p className="mt-3 text-[11px] leading-relaxed text-muted">
                             <span className="font-semibold text-fg">{sector.name}</span>
@@ -601,9 +647,11 @@ export default function SectorMatrix({ sectors, meta }) {
             </span>
           </div>
           <span>
-            3-month return = close-to-close price change from {fmtDate(meta?.return3mBaseDate)} to{' '}
-            {fmtDate(meta?.asOf)}, adjusted for splits and bonuses. Stocks with less than three
-            months of history show —.
+            Sector 3M return = official NSE sector index change from{' '}
+            {fmtDate(meta?.return3mBaseDate)} to {fmtDate(meta?.asOf)} (≈ equal-weight average of
+            member stocks when index closes were unavailable). Stock 3M returns in a sector panel
+            use each stock’s adjusted close over the same window; — means under three months of
+            history.
           </span>
         </div>
       </div>
