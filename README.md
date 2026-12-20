@@ -19,7 +19,7 @@ Pages for hosting). New to GitHub? Follow the click-by-click
 | Timeframes | 1M · 3M · 6M (default) · 1Y (≈22 / 66 / 126 / 252 trading sessions) |
 | Left chart | Share of stocks above their 50-DMA and 200-DMA, shaded 80% / 20% zones, touch tooltip with date, both values and NIFTY 50 close |
 | Right chart | Toggle between **Net 52W Highs − Lows** (diverging bars) and the **Cumulative Advance–Decline Line** (running total of advances − declines) |
-| Sector matrix | 11 NSE sectoral indices: NIFTY Bank, IT, Auto, Pharma, FMCG, Metal, Energy, Realty, Infra, PSU Bank, Media — sector count, 1D index change, advance/decline split bar + counts, % above 50-DMA, % above 200-DMA, 52W highs/lows, expandable top-5 advancers/decliners |
+| Sector matrix | 11 NSE sectoral indices: NIFTY Bank, IT, Auto, Pharma, FMCG, Metal, Energy, Realty, Infra, PSU Bank, Media — sector count, 1D index change, advance/decline split bar + counts, % above 50-DMA, % above 200-DMA, 52W highs/lows, and tap/click to expand **every stock in the sector ranked by 3-month price return** |
 | How to Read Market Breadth | Accordion covering every metric, regime pill rules, chart reading, methodology and limitations |
 | Footer | Data sources, freshness timestamp and disclaimer |
 
@@ -48,8 +48,8 @@ comes from official files published by the National Stock Exchange of India:
 | **Index constituent lists** — `ind_<index>list.csv` | Current membership of NIFTY 50, NIFTY 500 and the 11 sector indices |
 
 Derived metrics (advances/declines, 52-week highs/lows, moving-average breadth,
-regime labels, cumulative A/D line, sector aggregates and top movers) are
-calculated from those files — they are real figures, not estimates.
+regime labels, cumulative A/D line, sector aggregates and per-stock 3-month
+returns) are calculated from those files — they are real figures, not estimates.
 
 ### Scheduling
 
@@ -89,6 +89,13 @@ first run, ~30–60 seconds on normal days).
 - **Sector 1D change:** official index close change; if an index close is ever
   unavailable, an equal-weight average of member price changes is displayed with
   a `≈` marker.
+- **3-month return:** latest adjusted close vs. the adjusted close on the last
+  trading session on or before the same calendar date three months earlier
+  (e.g. 18 Dec 2026 → 18 Sep 2026; previous session if that was a holiday).
+  Corporate actions are neutralised with the same split/bonus adjustment used
+  for moving averages. Sector panels list every current constituent ranked from
+  highest to lowest 3-month return; stocks with under three months of history
+  show `—`.
 - **History kept for charts:** latest 300 sessions per universe inside
   `data.json`; the full ~3-year set stays in `data/market.db`.
 

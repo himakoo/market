@@ -130,8 +130,10 @@ That is all the configuration needed — no secrets or environment variables.
 5. **Dark mode:** tap the moon icon in the header. Your phone remembers the choice.
 6. **Tips for phone use:** the three tabs at the top switch between NIFTY 50,
    NIFTY 500 and All NSE Equities. Tap or drag a finger across either chart to
-   see exact values for any day. Tap a sector card to expand its top movers. In
-   the sector card list, use **Sort by** to reorder.
+   see exact values for any day. Tap a sector card to see **all stocks in that
+   sector**, ranked by their **3-month return** (with latest price and 1-day
+   move as secondary detail). In the sector card list, use **Sort by** to
+   reorder the sectors themselves.
 
 ---
 

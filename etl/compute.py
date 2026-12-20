@@ -18,6 +18,9 @@ Advances / Declines / Unchanged : close vs. previous close reported by NSE.
 52-week high / low              : today's high is >= the highest high (or
                                   today's low <= the lowest low) of the
                                   previous 252 trading sessions of that stock.
+3-month return                  : latest close vs. the close on the last session
+                                  on or before the same calendar date three
+                                  months earlier, adjusted for corporate actions.
 Corporate actions               : NSE reports an adjusted previous close on
                                   ex-dates (splits, bonuses). When that
                                   differs from the prior stored close, older
@@ -29,10 +32,12 @@ Corporate actions               : NSE reports an adjusted previous close on
 
 from __future__ import annotations
 
+import calendar
 import gzip
 import json
+from bisect import bisect_right
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from definitions import ALL, NIFTY50, NIFTY500, SECTORS
 
@@ -93,6 +98,14 @@ def _delta(current: float | None, previous: float | None, digits: int = 1) -> fl
     return round(current - previous, digits)
 
 
+def shift_calendar_months(day: date, months: int) -> date:
+    """Move a date back by whole calendar months, clamping end-of-month dates."""
+    month_index = day.year * 12 + (day.month - 1) - months
+    year, month0 = divmod(month_index, 12)
+    month = month0 + 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
 # ---------------------------------------------------------------------------
 # Core engine
 # ---------------------------------------------------------------------------
@@ -105,6 +118,15 @@ def build_payload(conn) -> dict:
     n_dates = len(dates)
     latest_i = n_dates - 1
     as_of = dates[latest_i]
+
+    # Base session for the 3-month price return: last trading day on or before
+    # the same calendar date three months earlier. For 18 Dec 2026 this is
+    # 18 Sep 2026 (or the previous session if that day was a holiday).
+    return3m_target = shift_calendar_months(date.fromisoformat(as_of), 3).isoformat()
+    return3m_gidx = bisect_right(dates, return3m_target) - 1
+    if return3m_gidx < 0:
+        return3m_gidx = None
+    return3m_base_date = dates[return3m_gidx] if return3m_gidx is not None else None
 
     # ---- prices grouped by symbol ------------------------------------------------
     # Each day is stored as a gzip blob of lines:
@@ -201,6 +223,7 @@ def build_payload(conn) -> dict:
             )
             last_raw_close = close
 
+        bar_indices = [bar["idx"] for bar in bars]
         sum50 = 0.0
         sum200 = 0.0
         max_queue: deque[int] = deque()
@@ -269,10 +292,18 @@ def build_payload(conn) -> dict:
                 raw_close = bar["raw_close"]
                 raw_prev = bar["raw_prev"]
                 change_pct = (raw_close / raw_prev - 1.0) * 100.0 if raw_prev else 0.0
+                return_3m = None
+                if return3m_gidx is not None:
+                    base_pos = bisect_right(bar_indices, return3m_gidx) - 1
+                    if base_pos >= 0 and bars[base_pos]["close"] > 0:
+                        return_3m = round(
+                            (bar["close"] / bars[base_pos]["close"] - 1.0) * 100.0, 2
+                        )
                 latest_detail[symbol] = {
                     "symbol": symbol,
                     "close": round(raw_close, 2),
                     "changePct": round(change_pct, 2),
+                    "return3m": return_3m,
                     "above50": bool(above50),
                     "above200": bool(above200),
                     "high52": bool(high52),
@@ -391,14 +422,17 @@ def build_payload(conn) -> dict:
             }
 
         enriched = [enrich(d) for d in member_details]
-        advancers = sorted(
-            [d for d in enriched if d["changePct"] > 0],
-            key=lambda d: d["changePct"],
-            reverse=True,
-        )[:5]
-        decliners = sorted(
-            [d for d in enriched if d["changePct"] < 0], key=lambda d: d["changePct"]
-        )[:5]
+        # Every stock in the sector, ranked by 3-month return (best first).
+        # Stocks without three months of history (or missing the base session)
+        # sink to the bottom in symbol order.
+        stocks = sorted(
+            enriched,
+            key=lambda d: (
+                d["return3m"] is None,
+                -(d["return3m"] if d["return3m"] is not None else 0.0),
+                d["symbol"],
+            ),
+        )
 
         sectors_out.append(
             {
@@ -418,8 +452,7 @@ def build_payload(conn) -> dict:
                 "highs": acc[key]["highs"][latest_i],
                 "lows": acc[key]["lows"][latest_i],
                 "netHighLow": acc[key]["highs"][latest_i] - acc[key]["lows"][latest_i],
-                "topAdvancers": advancers,
-                "topDecliners": decliners,
+                "stocks": stocks,
             }
         )
 
@@ -439,6 +472,7 @@ def build_payload(conn) -> dict:
             "priceHistoryStart": dates[0],
             "tradingDaysStored": n_dates,
             "historyDays": HISTORY_DAYS,
+            "return3mBaseDate": return3m_base_date,
             "latestIndexDate": benchmark_block("NIFTY 50")["date"],
             "notes": [
                 "End-of-day data only; refreshed automatically after NSE publishes the daily Bhavcopy.",

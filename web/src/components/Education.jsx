@@ -183,11 +183,11 @@ const ITEMS = [
           <li>
             <strong>Sector matrix:</strong> compare the 11 core NSE sectoral indices. On a phone or
             tablet each sector is a card — use the <strong>Sort by</strong> control to reorder and
-            tap a card to expand its top five advancing and declining stocks. On a computer the
-            same data is a table: click a column heading to sort (click again to reverse) and click
-            a row to expand it. The <strong>1D Change</strong> is the official sector index change;
-            if that close is unavailable, an equal-weight average of its stocks is shown with a{' '}
-            <strong>≈</strong> marker.
+            tap a card to see every stock in the sector ranked by <strong>3-month return</strong>.
+            On a computer the same data is a table: click a column heading to sort (click again to
+            reverse) and click a row to see all its stocks. The <strong>1D Change</strong> is the
+            official sector index change; if that close is unavailable, an equal-weight average of
+            its stocks is shown with a <strong>≈</strong> marker.
           </li>
           <li>
             <strong>Universes:</strong> NIFTY 50 covers the 50 large-cap index stocks; NIFTY 500
@@ -227,6 +227,13 @@ const ITEMS = [
             the RR series and one trade-for-trade BE name). A symbol trading in two series is counted
             once using its most liquid line. Price changes are corporate-action adjusted for
             splits/bonuses using NSE’s previous-close field.
+          </li>
+          <li>
+            <strong>3-month return (sector stocks):</strong> the latest adjusted close compared with
+            the adjusted close on the last trading session on or before the same calendar date
+            three months earlier. Splits and bonuses are neutralised using NSE’s previous-close
+            adjustments; stocks with less than three months of history show a dash. The sector list
+            always shows every current constituent, ranked from highest to lowest 3-month return.
           </li>
           <li>
             <strong>Warm-up periods:</strong> a stock needs at least 50, 200 or 252 stored sessions

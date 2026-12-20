@@ -105,7 +105,7 @@ export default function App() {
 
         <BreadthHistory key={activeKey} universe={active} />
 
-        <SectorMatrix sectors={data.sectors} />
+        <SectorMatrix sectors={data.sectors} meta={data.meta} />
 
         <Education meta={data.meta} />
       </main>

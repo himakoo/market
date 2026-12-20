@@ -1,6 +1,14 @@
 import { Fragment, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronUp } from 'lucide-react'
-import { clampPct, fmtInt, fmtNum, fmtPct, fmtSigned } from '../lib/format.js'
+import {
+  clampPct,
+  fmtDate,
+  fmtDateShort,
+  fmtInt,
+  fmtNum,
+  fmtPct,
+  fmtSigned,
+} from '../lib/format.js'
 import { changeTone, levelBarClass, tone } from '../lib/tone.js'
 
 const COLUMNS = [
@@ -187,42 +195,74 @@ function HighLowCell({ sector }) {
   )
 }
 
-function MoverList({ title, side, items }) {
-  const positive = side === 'bull'
+function StockList({ sector, meta, multiColumn = false }) {
+  const stocks = sector.stocks ?? []
+  const baseDate = meta?.return3mBaseDate
+  const asOf = meta?.asOf
+  const rangeLabel =
+    baseDate && asOf ? `${fmtDateShort(baseDate)} → ${fmtDate(asOf)}` : 'last 3 months'
+  const returnTitle = `3-month price return: close on ${fmtDate(baseDate)} to close on ${fmtDate(asOf)} (split/bonus adjusted)`
+  const up = stocks.filter((stock) => (stock.return3m ?? 0) > 0).length
+  const down = stocks.filter((stock) => (stock.return3m ?? 0) < 0).length
+
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-card">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
-        <h4 className={`text-xs font-semibold ${positive ? 'text-bull' : 'text-bear'}`}>{title}</h4>
-        <span className="text-[10.5px] text-muted">Top {items.length || 5} by % change</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line px-3 py-2.5 sm:px-3.5">
+        <div className="min-w-0">
+          <h4 className="text-xs font-semibold text-fg">All {fmtInt(stocks.length)} stocks</h4>
+          <p className="mt-0.5 text-[10.5px] leading-snug text-muted">
+            Ranked by 3-month return · {rangeLabel}
+          </p>
+        </div>
+        <span className="whitespace-nowrap text-[10.5px] font-medium text-muted">
+          <span className="font-semibold text-bull">{fmtInt(up)}</span> up
+          <span className="mx-1 text-subtle">·</span>
+          <span className="font-semibold text-bear">{fmtInt(down)}</span> down
+        </span>
       </div>
-      {items.length === 0 ? (
-        <p className="px-3.5 py-4 text-xs text-muted">
-          No stocks in this sector moved {positive ? 'up' : 'down'} in the latest session.
-        </p>
+
+      {stocks.length === 0 ? (
+        <p className="px-3.5 py-4 text-xs text-muted">No stocks found for this sector.</p>
       ) : (
-        <ul className="divide-y divide-line/70">
-          {items.map((stock) => (
-            <li key={stock.symbol} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 font-mono text-xs font-semibold text-fg">
-                  {stock.symbol}
-                </span>
-                <span className="hidden truncate text-xs text-muted sm:inline">{stock.name}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-2.5">
-                <span className="text-xs text-muted" title="Closing price (₹)">
-                  {fmtNum(stock.close, 2)}
-                </span>
-                <span
-                  className={`inline-flex w-[76px] items-center justify-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
-                    positive ? 'bg-bull/10 text-bull' : 'bg-bear/10 text-bear'
-                  }`}
-                >
-                  {fmtSigned(stock.changePct, 2, '%')}
-                </span>
-              </div>
-            </li>
-          ))}
+        <ul className={`grid grid-cols-1 ${multiColumn ? 'lg:grid-cols-2' : ''}`}>
+          {stocks.map((stock) => {
+            const missing = stock.return3m === null || stock.return3m === undefined
+            const returnStyle = tone(changeTone(stock.return3m))
+            const dayClass =
+              stock.changePct > 0 ? 'text-bull' : stock.changePct < 0 ? 'text-bear' : 'text-muted'
+            return (
+              <li
+                key={stock.symbol}
+                className="flex items-center justify-between gap-3 border-b border-line/60 px-3 py-2.5 last:border-b-0 sm:px-3.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-xs font-semibold leading-tight text-fg">
+                    {stock.symbol}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] leading-tight text-muted">{stock.name}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={`inline-flex min-w-[74px] items-center justify-center rounded-md px-1.5 py-1 text-[11px] font-semibold leading-none tabular-nums ${returnStyle.bg} ${returnStyle.text}`}
+                    title={
+                      missing
+                        ? 'Not enough history for a 3-month return'
+                        : returnTitle
+                    }
+                  >
+                    {missing ? '—' : fmtSigned(stock.return3m, 2, '%')}
+                  </span>
+                  <span
+                    className="whitespace-nowrap text-[10px] leading-none text-muted"
+                    title="Latest close and one-day change"
+                  >
+                    ₹{fmtNum(stock.close, 2)}{' '}
+                    <span className={dayClass}>{fmtSigned(stock.changePct, 2, '%')}</span>
+                  </span>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
@@ -231,7 +271,7 @@ function MoverList({ title, side, items }) {
 
 /* --------------------------------- Section -------------------------------- */
 
-export default function SectorMatrix({ sectors }) {
+export default function SectorMatrix({ sectors, meta }) {
   const [sortKey, setSortKey] = useState('pct50')
   const [sortDir, setSortDir] = useState('desc')
   const [expanded, setExpanded] = useState(null)
@@ -278,8 +318,9 @@ export default function SectorMatrix({ sectors }) {
               NSE Sector Strength Matrix
             </h2>
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-              Relative participation across the 11 core NSE sectoral indices. Tap a sector to see
-              its top movers; use the column headings or the Sort control to reorder.
+              Relative participation across the 11 core NSE sectoral indices. Select a sector to
+              see all of its stocks ranked by 3-month return; use the column headings or the Sort
+              control to reorder.
             </p>
           </div>
           <div className="hidden items-center gap-2 text-[11px] font-medium text-muted lg:flex">
@@ -337,7 +378,7 @@ export default function SectorMatrix({ sectors }) {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 px-4 pb-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-3 px-4 pb-4 sm:grid-cols-2">
             {sorted.map((sector) => {
               const isOpen = expanded === sector.key
               return (
@@ -394,11 +435,10 @@ export default function SectorMatrix({ sectors }) {
                   {isOpen && (
                     <div
                       id={`sector-card-${sector.key}`}
-                      className="space-y-3 border-t border-line bg-chip/30 p-3.5"
+                      className="border-t border-line bg-chip/30 p-3"
                     >
-                      <MoverList title="Top advancing stocks" side="bull" items={sector.topAdvancers} />
-                      <MoverList title="Top declining stocks" side="bear" items={sector.topDecliners} />
-                      <p className="px-0.5 text-[11px] leading-relaxed text-muted">
+                      <StockList sector={sector} meta={meta} />
+                      <p className="mt-2.5 px-0.5 text-[11px] leading-relaxed text-muted">
                         {sector.indexClose !== null && sector.indexClose !== undefined
                           ? `Index close ${fmtNum(sector.indexClose, 2)} · `
                           : ''}
@@ -509,7 +549,7 @@ export default function SectorMatrix({ sectors }) {
                           type="button"
                           aria-expanded={isOpen}
                           aria-controls={`sector-detail-${sector.key}`}
-                          aria-label={`${isOpen ? 'Hide' : 'Show'} top movers in ${sector.name}`}
+                          aria-label={`${isOpen ? 'Hide' : 'Show'} all stocks in ${sector.name}`}
                           onClick={(event) => {
                             event.stopPropagation()
                             toggleRow(sector.key)
@@ -528,18 +568,7 @@ export default function SectorMatrix({ sectors }) {
                     {isOpen && (
                       <tr id={`sector-detail-${sector.key}`} className="border-t border-line/80 bg-chip/25">
                         <td colSpan={7} className="px-6 pb-5 pt-4">
-                          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                            <MoverList
-                              title="Top advancing stocks"
-                              side="bull"
-                              items={sector.topAdvancers}
-                            />
-                            <MoverList
-                              title="Top declining stocks"
-                              side="bear"
-                              items={sector.topDecliners}
-                            />
-                          </div>
+                          <StockList sector={sector} meta={meta} multiColumn />
                           <p className="mt-3 text-[11px] leading-relaxed text-muted">
                             <span className="font-semibold text-fg">{sector.name}</span>
                             {sector.indexClose !== null && sector.indexClose !== undefined
@@ -561,13 +590,20 @@ export default function SectorMatrix({ sectors }) {
           </table>
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-line px-4 py-3 text-[11px] leading-relaxed text-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:px-6">
+        <div className="flex flex-col gap-1.5 border-t border-line px-4 py-3 text-[11px] leading-relaxed text-muted sm:px-6">
+          <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4">
+            <span>
+              Sorted by <span className="font-semibold text-fg">{activeColumn.label}</span> ({dirText})
+            </span>
+            <span>
+              H = 52-week high · L = 52-week low · ≈ equal-weight change when the index close was
+              unavailable
+            </span>
+          </div>
           <span>
-            Sorted by <span className="font-semibold text-fg">{activeColumn.label}</span> ({dirText})
-          </span>
-          <span>
-            H = 52-week high · L = 52-week low · ≈ equal-weight change when the index close was
-            unavailable
+            3-month return = close-to-close price change from {fmtDate(meta?.return3mBaseDate)} to{' '}
+            {fmtDate(meta?.asOf)}, adjusted for splits and bonuses. Stocks with less than three
+            months of history show —.
           </span>
         </div>
       </div>
